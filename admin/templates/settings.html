@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}系统设置 - Twitter Bot 管理后台{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="navbar">
+        <h1>🤖 Twitter Bot V2 管理后台</h1>
+        <nav>
+            <a href="{{ url_for('dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('users') }}">用户管理</a>
+            <a href="{{ url_for('plans') }}">套餐管理</a>
+            <a href="{{ url_for('settings') }}" style="color: #4fc3f7;">系统设置</a>
+            <a href="{{ url_for('logout') }}">退出</a>
+        </nav>
+    </div>
+
+    <div class="card">
+        <h2>⚙️ 系统设置</h2>
+        <form method="POST" action="{{ url_for('settings') }}">
+            <h3>💳 易支付配置</h3>
+            <div class="form-group">
+                <label>易支付接口地址</label>
+                <input type="text" name="yipay_url" value="{{ config.yipay_url }}"
+                    placeholder="https://pay.example.com">
+            </div>
+            <div class="form-group">
+                <label>商户ID (PID)</label>
+                <input type="text" name="yipay_pid" value="{{ config.yipay_pid }}" placeholder="1000">
+            </div>
+            <div class="form-group">
+                <label>商户密钥 (Key)</label>
+                <input type="password" name="yipay_key" value="{{ config.yipay_key }}" placeholder="密钥">
+            </div>
+            <div class="form-group">
+                <label>回调地址 (你的服务器地址)</label>
+                <input type="text" name="callback_base_url" value="{{ config.callback_base_url }}"
+                    placeholder="http://192.168.1.1:5000 或 https://example.com">
+                <small style="color:#999;">支持 IP:端口、域名:端口、域名，系统自动补全回调路径</small>
+                <div
+                    style="margin-top:8px;padding:10px;background:rgba(255,255,255,0.05);border-radius:6px;font-size:0.85rem;">
+                    <div>异步通知: <code
+                            style="color:#4fc3f7;">{{ config.callback_base_url or '...' }}/api/payment/notify</code>
+                    </div>
+                    <div>同步跳转: <code
+                            style="color:#4fc3f7;">{{ config.callback_base_url or '...' }}/api/payment/return</code>
+                    </div>
+                </div>
+            </div>
+
+            <h3>🤖 机器人设置</h3>
+            <div class="form-group">
+                <label>机器人用户名 (用于支付成功跳转)</label>
+                <input type="text" name="bot_username" value="{{ config.bot_username }}"
+                    placeholder="不带@，如 my_twitter_bot">
+            </div>
+            <div class="form-group">
+                <label>Local Bot API (用于上传大文件)</label>
+                <input type="text" name="local_bot_api" value="{{ config.local_bot_api }}" placeholder="http://IP:8081">
+                <small style="color:#999;">超过50MB的视频使用本地API上传，需要自行部署 Telegram Bot API Server</small>
+            </div>
+
+            <h3>🔐 安全设置</h3>
+            <div class="form-group">
+                <label>管理员用户名</label>
+                <input type="text" name="admin_username" value="{{ config.admin_username }}" placeholder="留空则不修改">
+            </div>
+            <div class="form-group">
+                <label>管理员密码</label>
+                <input type="password" name="admin_password" placeholder="留空则不修改">
+            </div>
+
+            <button type="submit" class="btn btn-primary">保存设置</button>
+        </form>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        showToast('✓ {{ messages[0] }}');
+    });
+
+    function showToast(msg) {
+        const toast = document.createElement('div');
+        toast.innerHTML = msg;
+        toast.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#4caf50;color:#fff;padding:12px 24px;border-radius:8px;font-size:1rem;z-index:9999;animation:fadeInOut 1.5s ease;';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 1500);
+    }
+</script>
+<style>
+    @keyframes fadeInOut {
+        0% {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-10px);
+        }
+
+        20% {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        80% {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        100% {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-10px);
+        }
+    }
+</style>
+{% endif %}
+{% endwith %}
+{% endblock %}

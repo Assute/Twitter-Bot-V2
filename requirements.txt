@@ -1,0 +1,12 @@
+# Twitter Bot V2 Dependencies
+# Install with: pip install -r requirements.txt
+
+# Telegram Bot with job-queue support
+python-telegram-bot[job-queue]>=20.0
+
+# Web Admin Panel
+flask>=2.0.0
+
+# HTTP requests
+requests>=2.25.0
+requests-toolbelt>=0.9.0

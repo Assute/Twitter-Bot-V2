@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}{% if plan %}编辑套餐{% else %}添加套餐{% endif %} - Twitter Bot 管理后台{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="navbar">
+        <h1>🤖 Twitter Bot 管理后台</h1>
+        <nav>
+            <a href="{{ url_for('dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('users') }}">用户管理</a>
+            <a href="{{ url_for('plans') }}" style="color: #4fc3f7;">套餐管理</a>
+            <a href="{{ url_for('settings') }}">系统设置</a>
+            <a href="{{ url_for('logout') }}">退出</a>
+        </nav>
+    </div>
+
+    <div class="card">
+        <h2>{% if plan %}📝 编辑套餐{% else %}➕ 添加套餐{% endif %}</h2>
+
+        <form method="post" style="margin-top: 20px; max-width: 600px;">
+            <label>套餐名称</label>
+            <input type="text" name="name" value="{{ plan.name if plan else '' }}" placeholder="例如：基础套餐、高级套餐" required>
+
+            <label>流量配额（GB）</label>
+            <input type="number" name="traffic_gb" value="{{ plan.traffic_gb if plan else 1024 }}" min="1" step="1"
+                required>
+            <small style="opacity: 0.7; display: block; margin-top: -10px; margin-bottom: 15px;">1024 GB = 1 TB</small>
+
+            <h3 style="margin-top: 20px;">📅 各时长价格（元）</h3>
+            <small style="opacity: 0.7; display: block; margin-bottom: 15px;">留空则不显示该时长选项；填写 0 表示免费（会显示并可订阅）</small>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label>1个月价格</label>
+                    <input type="number" name="price_1m" value="{{ plan.price_1m if plan and plan.price_1m is not none else '' }}" step="0.01" min="0"
+                        placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>3个月价格</label>
+                    <input type="number" name="price_3m" value="{{ plan.price_3m if plan and plan.price_3m is not none else '' }}" step="0.01" min="0"
+                        placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>6个月价格</label>
+                    <input type="number" name="price_6m" value="{{ plan.price_6m if plan and plan.price_6m is not none else '' }}" step="0.01" min="0"
+                        placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>1年价格</label>
+                    <input type="number" name="price_12m" value="{{ plan.price_12m if plan and plan.price_12m is not none else '' }}" step="0.01"
+                        min="0" placeholder="留空不显示">
+                </div>
+            </div>
+
+            <h3 style="margin-top: 20px;">🔄 流量重置</h3>
+            <div>
+                <label>重置价格（元）</label>
+                <input type="number" name="reset_price" value="{{ plan.reset_price if plan and plan.reset_price is not none else '' }}" step="0.01"
+                    min="0" placeholder="留空则不提供重置">
+                <small style="opacity: 0.7;">用户流量用完后可付费重置到满额</small>
+            </div>
+
+            <label style="margin-top: 15px;">排序（数字越小越靠前）</label>
+            <input type="number" name="sort_order" value="{{ plan.sort_order if plan else 0 }}">
+
+            {% if plan %}
+            <label style="display: flex; align-items: center; cursor: pointer; margin-top: 15px;">
+                <input type="checkbox" name="enabled" style="width: auto; margin-right: 10px;" {% if plan.enabled
+                    %}checked{% endif %}>
+                启用此套餐
+            </label>
+            {% endif %}
+
+            <div style="margin-top: 25px;">
+                <button type="submit" class="btn btn-primary">💾 保存</button>
+                <a href="{{ url_for('plans') }}" class="btn" style="background: #666;">取消</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

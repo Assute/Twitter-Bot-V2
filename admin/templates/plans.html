@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}套餐管理 - Twitter Bot 管理后台{% endblock %}
+
+{% block content %}
+<style>
+    .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.7);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal.active {
+        display: flex;
+    }
+
+    .modal-content {
+        background: #1a1a2e;
+        border-radius: 15px;
+        padding: 30px;
+        max-width: 600px;
+        width: 90%;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+
+    .modal-header h2 {
+        margin: 0;
+        color: #4fc3f7;
+    }
+
+    .modal-close {
+        background: none;
+        border: none;
+        color: #fff;
+        font-size: 1.5rem;
+        cursor: pointer;
+        opacity: 0.7;
+    }
+
+    .modal-close:hover {
+        opacity: 1;
+    }
+
+    .price-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+    }
+</style>
+
+<div class="container">
+    <div class="navbar">
+        <h1>🤖 Twitter Bot 管理后台</h1>
+        <nav>
+            <a href="{{ url_for('dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('users') }}">用户管理</a>
+            <a href="{{ url_for('plans') }}" style="color: #4fc3f7;">套餐管理</a>
+            <a href="{{ url_for('settings') }}">系统设置</a>
+            <a href="{{ url_for('logout') }}">退出</a>
+        </nav>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div class="alert alert-success">{{ messages[0] }}</div>
+    {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2>📦 套餐列表</h2>
+            <button onclick="openModal()" class="btn btn-primary">➕ 添加套餐</button>
+        </div>
+
+        {% if plans %}
+        <table>
+            <thead>
+                <tr>
+                    <th>排序</th>
+                    <th>套餐名称</th>
+                    <th>用户数</th>
+                    <th>流量</th>
+                    <th>1个月</th>
+                    <th>3个月</th>
+                    <th>6个月</th>
+                    <th>1年</th>
+                    <th>重置</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in plans %}
+                <tr>
+                    <td>{{ plan.sort_order }}</td>
+                    <td>{{ plan.name }}</td>
+                    <td><span
+                            style="background: #4fc3f7; color: #000; padding: 2px 8px; border-radius: 10px; font-size: 0.9em;">{{
+                            plan.user_count }} 人</span></td>
+                    <td>{{ plan.traffic_display }}</td>
+                    <td>{% if plan.price_1m is not none %}¥{{ plan.price_1m }}{% else %}-{% endif %}</td>
+                    <td>{% if plan.price_3m is not none %}¥{{ plan.price_3m }}{% else %}-{% endif %}</td>
+                    <td>{% if plan.price_6m is not none %}¥{{ plan.price_6m }}{% else %}-{% endif %}</td>
+                    <td>{% if plan.price_12m is not none %}¥{{ plan.price_12m }}{% else %}-{% endif %}</td>
+                    <td>{% if plan.reset_price is not none %}¥{{ plan.reset_price }}{% else %}-{% endif %}</td>
+                    <td>
+                        {% if plan.enabled %}
+                        <span class="status-active">✅</span>
+                        {% else %}
+                        <span class="status-expired">❌</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button
+                            onclick='editPlan({{ plan.id }}, {{ plan.name|tojson }}, {{ (plan.traffic_quota or 0) / 1024/1024/1024 }}, {{ plan.price_1m|tojson }}, {{ plan.price_3m|tojson }}, {{ plan.price_6m|tojson }}, {{ plan.price_12m|tojson }}, {{ plan.reset_price|tojson }}, {{ plan.sort_order or 0 }}, {{ plan.enabled or 0 }})'
+                            class="btn btn-primary" style="padding:5px 10px;">编辑</button>
+                        <form action="{{ url_for('delete_plan', plan_id=plan.id) }}" method="post"
+                            style="display:inline;" onsubmit="return confirm('确定删除？');">
+                            <button type="submit" class="btn btn-danger" style="padding:5px 10px;">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="text-align: center; padding: 40px; opacity: 0.7;">
+            暂无套餐，点击右上角添加
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>💡 说明</h2>
+        <p style="line-height: 1.8;">
+            • 每个套餐可设置 4 个时长价格：留空则不显示，填写 0 会显示 ¥0<br>
+            • 重置价格：用户流量用完后可付费重置<br>
+            • 流量 = 下载 + 上传（约为视频大小的 2 倍）
+        </p>
+    </div>
+</div>
+
+<!-- 添加/编辑套餐弹窗 -->
+<div id="planModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitle">➕ 添加套餐</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+
+        <form id="planForm" method="post" action="{{ url_for('add_plan') }}">
+            <input type="hidden" name="plan_id" id="plan_id" value="">
+
+            <label>套餐名称</label>
+            <input type="text" name="name" id="plan_name" placeholder="例如：基础套餐、高级套餐" required>
+
+            <label>流量配额（GB）</label>
+            <input type="number" name="traffic_gb" id="plan_traffic" placeholder="输入流量(GB)" min="1" step="1" required>
+            <small style="opacity: 0.7; display: block; margin-top: -10px; margin-bottom: 15px;">1024 GB = 1 TB</small>
+
+            <h3 style="margin-top: 10px;">📅 各时长价格（元）</h3>
+            <small style="opacity: 0.7; display: block; margin-bottom: 15px;">留空则不显示，填写 0 会显示 ¥0</small>
+
+            <div class="price-grid">
+                <div>
+                    <label>1个月</label>
+                    <input type="number" name="price_1m" id="price_1m" step="0.01" min="0" placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>3个月</label>
+                    <input type="number" name="price_3m" id="price_3m" step="0.01" min="0" placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>6个月</label>
+                    <input type="number" name="price_6m" id="price_6m" step="0.01" min="0" placeholder="留空不显示">
+                </div>
+                <div>
+                    <label>1年</label>
+                    <input type="number" name="price_12m" id="price_12m" step="0.01" min="0" placeholder="留空不显示">
+                </div>
+            </div>
+
+            <div style="margin-top: 15px;">
+                <label>流量重置价格（元）</label>
+                <input type="number" name="reset_price" id="reset_price" step="0.01" min="0" placeholder="留空则不提供重置">
+            </div>
+
+            <div style="margin-top: 15px;">
+                <label>排序（数字越小越靠前）</label>
+                <input type="number" name="sort_order" id="sort_order" value="0">
+            </div>
+
+            <div id="enabledRow" style="display: none; margin-top: 15px;">
+                <label style="display: flex; align-items: center; cursor: pointer;">
+                    <input type="checkbox" name="enabled" id="plan_enabled" style="width: auto; margin-right: 10px;"
+                        checked>
+                    启用此套餐
+                </label>
+            </div>
+
+            <div style="margin-top: 25px; display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-primary">💾 保存</button>
+                <button type="button" class="btn" style="background: #666;" onclick="closeModal()">取消</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openModal() {
+        document.getElementById('modalTitle').innerText = '➕ 添加套餐';
+        document.getElementById('planForm').action = "{{ url_for('add_plan') }}";
+        document.getElementById('plan_id').value = '';
+        document.getElementById('plan_name').value = '';
+        document.getElementById('plan_traffic').value = '';
+        document.getElementById('price_1m').value = '';
+        document.getElementById('price_3m').value = '';
+        document.getElementById('price_6m').value = '';
+        document.getElementById('price_12m').value = '';
+        document.getElementById('reset_price').value = '';
+        document.getElementById('sort_order').value = '0';
+        document.getElementById('enabledRow').style.display = 'none';
+        document.getElementById('planModal').classList.add('active');
+    }
+
+    function editPlan(id, name, traffic, p1m, p3m, p6m, p12m, reset, sort, enabled) {
+        document.getElementById('modalTitle').innerText = '📝 编辑套餐';
+        document.getElementById('planForm').action = "/plans/" + id + "/edit";
+        document.getElementById('plan_id').value = id;
+        document.getElementById('plan_name').value = name;
+        document.getElementById('plan_traffic').value = traffic;
+        document.getElementById('price_1m').value = p1m === null ? '' : p1m;
+        document.getElementById('price_3m').value = p3m === null ? '' : p3m;
+        document.getElementById('price_6m').value = p6m === null ? '' : p6m;
+        document.getElementById('price_12m').value = p12m === null ? '' : p12m;
+        document.getElementById('reset_price').value = reset === null ? '' : reset;
+        document.getElementById('sort_order').value = sort;
+        document.getElementById('plan_enabled').checked = enabled == 1;
+        document.getElementById('enabledRow').style.display = 'block';
+        document.getElementById('planModal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('planModal').classList.remove('active');
+    }
+
+    // ESC 键关闭弹窗
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeModal();
+    });
+</script>
+{% endblock %}

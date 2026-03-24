@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}编辑用户 - Twitter Bot 管理后台{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="navbar">
+        <h1>🤖 Twitter Bot V2 管理后台</h1>
+        <nav>
+            <a href="{{ url_for('dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('users') }}">用户管理</a>
+            <a href="{{ url_for('plans') }}">套餐管理</a>
+            <a href="{{ url_for('settings') }}">系统设置</a>
+            <a href="{{ url_for('logout') }}">退出</a>
+        </nav>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <h2>✏️ 编辑用户 #{{ user.telegram_user_id }}</h2>
+
+        <div style="margin-bottom:20px;">
+            <p><strong>用户名:</strong> {{ user.username or '-' }}</p>
+            <p><strong>订阅状态:</strong>
+                {% if is_active %}
+                <span class="status-active">有效</span>
+                {% else %}
+                <span class="status-expired">未订阅</span>
+                {% endif %}
+            </p>
+            <p><strong>当前套餐:</strong> {{ current_plan.name if current_plan else '-' }}</p>
+            <p><strong>订阅到期:</strong> {{ user.subscription_expires or '-' }}</p>
+
+            {% if traffic.quota > 0 %}
+            <p><strong>流量配额:</strong> {{ format_bytes(traffic.quota) }}</p>
+            <p><strong>已使用:</strong> {{ format_bytes(traffic.used) }}</p>
+            <p><strong>剩余流量:</strong> {{ format_bytes(traffic.remaining) }}</p>
+            {% endif %}
+
+            <p><strong>群组数:</strong> {{ groups|length }}</p>
+            <p><strong>关注用户数:</strong> {{ twitter_users|length }}</p>
+
+            {% if twitter_users %}
+            <p><strong>关注列表:</strong></p>
+            <div
+                style="background:rgba(255,255,255,0.05);padding:10px;border-radius:8px;margin-top:5px;max-height:150px;overflow-y:auto;">
+                {% for tu in twitter_users %}
+                <span
+                    style="display:inline-block;background:#4fc3f7;color:#000;padding:3px 10px;border-radius:15px;margin:3px;font-size:0.9rem;">
+                    {{ tu.user_name }} (@{{ tu.username }})
+                </span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 设置套餐 -->
+        <div class="card" style="background:rgba(255,255,255,0.05);margin-bottom:20px;">
+            <h3>📦 设置套餐</h3>
+            <form method="POST">
+                <input type="hidden" name="action" value="set_plan">
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;">
+                    <div>
+                        <label>选择套餐</label>
+                        <select name="plan_id" required>
+                            <option value="">-- 请选择 --</option>
+                            {% for plan in plans %}
+                            <option value="{{ plan.id }}" {% if current_plan and current_plan.id==plan.id %}selected{%
+                                endif %}>
+                                {{ plan.name }} ({{ format_bytes(plan.traffic_quota or 0) }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>选择时长</label>
+                        <select name="duration" required>
+                            <option value="1m">1个月</option>
+                            <option value="3m">3个月</option>
+                            <option value="6m">6个月</option>
+                            <option value="12m">1年</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="margin-top:15px;">✅ 确认设置</button>
+            </form>
+        </div>
+
+        <!-- 快速操作 -->
+        <div class="card" style="background:rgba(255,255,255,0.05);">
+            <h3>⚡ 快速操作</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="add_30">
+                    <button type="submit" class="btn btn-primary">+1个月</button>
+                </form>
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="add_90">
+                    <button type="submit" class="btn btn-primary">+3个月</button>
+                </form>
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="add_180">
+                    <button type="submit" class="btn btn-primary">+6个月</button>
+                </form>
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="add_365">
+                    <button type="submit" class="btn btn-primary">+1年</button>
+                </form>
+
+                {% if traffic.quota > 0 %}
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="action" value="reset_traffic">
+                    <button type="submit" class="btn" style="background:#ff9800;">🔄 重置流量</button>
+                </form>
+                {% endif %}
+
+                <form method="POST" style="display:inline;" onsubmit="return confirm('确定清除订阅？');">
+                    <input type="hidden" name="action" value="clear">
+                    <button type="submit" class="btn btn-danger">🗑️ 清除订阅</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 修改流量 -->
+        <div class="card" style="background:rgba(255,255,255,0.05);margin-top:20px;">
+            <h3>📊 修改流量</h3>
+            <form method="POST" style="display:flex;gap:10px;align-items:flex-end;">
+                <input type="hidden" name="action" value="set_traffic">
+                <div style="flex:1;">
+                    <label>流量配额 (GB)</label>
+                    <input type="number" name="traffic_gb" value="{{ (traffic.quota / 1024 / 1024 / 1024)|int }}"
+                        min="0" step="1">
+                </div>
+                <button type="submit" class="btn btn-primary">💾 保存</button>
+            </form>
+        </div>
+
+        <div style="margin-top:20px;">
+            <a href="{{ url_for('users') }}" class="btn" style="background:#666;">🔙 返回用户列表</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
