@@ -61,6 +61,17 @@ pip install -r requirements.txt
   - `ADMIN_USERNAME`
   - `ADMIN_PASSWORD`
 
+运行前必须先填写 Telegram Bot Token，否则机器人无法启动。
+
+请先打开 `config/settings.py`，把下面这行改成你自己的 Token：
+
+```python
+# Telegram Bot Token
+BOT_TOKEN = '这里填token'
+```
+
+只有先填写这里的 `BOT_TOKEN`，`python run.py` 或 `python bot/main.py` 才能正常运行。
+
 当前代码里的数据库位置固定为：
 
 ```text
